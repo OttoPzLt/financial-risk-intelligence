@@ -58,11 +58,11 @@ jobs:
       run:
         working-directory: backend
     steps:
+      - uses: actions/checkout@v4
       - name: Verificar secretos
         run: |
           if [ -z "$DATABASE_URL" ] || [ -z "$JWT_SECRET" ]; then
             echo "::error::Configure los secretos DATABASE_URL y JWT_SECRET del repositorio"; exit 1; fi
-      - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
