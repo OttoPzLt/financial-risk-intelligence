@@ -1,9 +1,13 @@
-# Entorno local completo: PostgreSQL + API + interfaz.
+# Entorno completo en contenedores: PostgreSQL + API + interfaz.
 #   1) cp .env.example .env   (y edite contrasenias/claves)
 #   2) docker compose up --build
 #   3) docker compose exec backend python -m app.cli create-user --username admin
 #   4) docker compose exec backend python -m app.cli etl --group todo --trigger manual
-# Interfaz: http://localhost:3000   API: http://localhost:8000/api/docs
+# Interfaz: http://localhost:13000   API: http://localhost:18000/api/docs   PostgreSQL: localhost:55434
+#
+# Puertos del equipo configurables en .env (FRI_WEB_PORT, FRI_API_PORT, FRI_DB_PORT). Los valores por defecto
+# evitan chocar con el entorno de desarrollo local (3000, 8000 y PostgreSQL 5434) y con instancias en 5432/5433.
+# FRI_BIND_ADDRESS=127.0.0.1 publica los puertos solo en este equipo (no en la red local).
 services:
   db:
     image: postgres:17
@@ -18,7 +22,7 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ./sql/00_roles_y_base.sql:/sql/00_roles_y_base.sql:ro
       - ./sql/docker-init.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
-    ports: ["5434:5432"]
+    ports: ["${FRI_BIND_ADDRESS:-127.0.0.1}:${FRI_DB_PORT:-55434}:5432"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U fri_admin"]
       interval: 5s
@@ -33,24 +37,33 @@ services:
     environment:
       FRI_ENV: development
       DATABASE_URL: postgresql+psycopg://fri_app:${FRI_APP_PASSWORD}@db:5432/fri
+      # Alembic necesita el rol propietario: el contenedor usa MIGRATION_DATABASE_URL al migrar
       MIGRATION_DATABASE_URL: postgresql+psycopg://fri_owner:${FRI_OWNER_PASSWORD}@db:5432/fri
       JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET}
       COOKIE_SECURE: "false"
-      CORS_ORIGINS: http://localhost:3000
+      CORS_ORIGINS: http://localhost:${FRI_WEB_PORT:-13000}
       TWELVEDATA_API_KEY: ${TWELVEDATA_API_KEY:-}
       ALPHAVANTAGE_API_KEY: ${ALPHAVANTAGE_API_KEY:-}
       FRED_API_KEY: ${FRED_API_KEY:-}
       COINGECKO_DEMO_API_KEY: ${COINGECKO_DEMO_API_KEY:-}
-    # Alembic necesita el rol propietario: el contenedor usa MIGRATION_DATABASE_URL al migrar
-    ports: ["8000:8000"]
+    ports: ["${FRI_BIND_ADDRESS:-127.0.0.1}:${FRI_API_PORT:-18000}:8000"]
+    # Misma comprobacion que el HEALTHCHECK del Dockerfile, con intervalo corto para que el frontend no espere
+    # 30 s. start_period cubre las migraciones y la carga de catalogos del arranque.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=4)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
 
   frontend:
     build:
       context: ./frontend
       args:
         BACKEND_URL: http://backend:8000
-    depends_on: [backend]
-    ports: ["3000:3000"]
+    depends_on:
+      backend: { condition: service_healthy }
+    ports: ["${FRI_BIND_ADDRESS:-127.0.0.1}:${FRI_WEB_PORT:-13000}:3000"]
 
 volumes:
   pgdata:

@@ -54,7 +54,8 @@ uv run uvicorn app.main:app --port 8000
 cd frontend; npm install; npm run dev     # http://localhost:3000
 ```
 
-Con Docker: `copy .env.example .env`, edite valores y ejecute `docker compose up --build`.
+Con Docker: `copy .env.example .env`, edite valores y ejecute `docker compose up --build`
+(interfaz en http://localhost:13000, API en http://localhost:18000; puertos configurables en `.env`).
 
 ## Módulos
 

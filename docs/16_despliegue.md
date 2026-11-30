@@ -42,6 +42,14 @@ docker compose exec backend python -m app.cli etl --group todo --trigger manual
 docker compose exec backend python -m app.cli bank --load --monitor
 ```
 
+* Interfaz: http://localhost:13000 · API: http://localhost:18000/api/docs · PostgreSQL: `localhost:55434`.
+* Los puertos se cambian en `.env` (`FRI_WEB_PORT`, `FRI_API_PORT`, `FRI_DB_PORT`) y por defecto no chocan con el
+  desarrollo local (3000, 8000, 5434) ni con instancias en 5432/5433. `FRI_BIND_ADDRESS=127.0.0.1` los publica solo
+  en este equipo.
+* El frontend espera a que la API esté sana (healthcheck cada 5 s) antes de arrancar.
+* `docker compose down` detiene y elimina los contenedores conservando los datos; **`down -v` borra el volumen
+  `pgdata`** con toda la base de datos.
+
 ## Producción actual (desplegada el 29/11/2026)
 
 | Componente | Dónde |

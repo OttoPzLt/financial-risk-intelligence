@@ -18,7 +18,7 @@
 | Seguridad | ✅ Completo | 16 pruebas de seguridad automatizadas |
 | Pruebas | ✅ 114/114 | `uv run pytest` (incluye red y PostgreSQL) |
 | CI/CD y ETL programado (GitHub Actions) | ✅ Activo | Repo público OttoPzLt/financial-risk-intelligence; secretos cargados |
-| Docker | ✅ Backend / 📝 frontend | Render construye y ejecuta `backend/Dockerfile`; compose y Dockerfile del frontend sin probar |
+| Docker / Docker Compose | ✅ Probado (29/11/2026) | Imágenes backend (937 MB) y frontend (323 MB) construidas; stack completo verificado en proyecto aislado `fri-dockertest` |
 | Despliegue (Supabase/Render/Vercel) | ✅ En producción | https://financial-risk-intelligence.vercel.app · API https://fri-api-c2w0.onrender.com |
 | Documentación (22 guías en español) | ✅ Completo | `docs/` y página Documentación |
 
@@ -31,6 +31,33 @@
   `scripts\postgres-local.ps1 start` desde una ventana propia de PowerShell.
 * `backend/.env` apunta solo a la base local (`fri`, y `fri_test` para pruebas). Producción usa sus propias
   credenciales en Render y GitHub Actions.
+
+### Prueba de Docker Compose (29/11/2026)
+
+Ejecutada con Docker Engine 29.8.1 / Compose v5.5.1 en un proyecto aislado (`-p fri-dockertest`) con un override
+temporal fuera del repo: puertos alternativos solo en `127.0.0.1` (DB 55434, API 18000, web 13000), base de datos
+en `tmpfs` (sin volúmenes) y credenciales de prueba aleatorias desechadas al terminar.
+
+| Prueba | Resultado |
+|---|---|
+| `docker compose config` | ✅ válido |
+| Build de imágenes (`backend/Dockerfile`, `frontend/Dockerfile`) | ✅ 58 s, sin errores (solo aviso npm de ESLint 9 obsoleto) |
+| Arranque: `db` healthy, API responde `/api/health` en ~4 s | ✅ |
+| Inicialización de roles y bases (`sql/docker-init.sh`) | ✅ `fri_owner`, `fri_app`, `fri_bi`; bases `fri` y `fri_test` |
+| Migraciones Alembic `0001`→`0002` y catálogos al arrancar | ✅ 31 tablas, 18 vistas `bi`, 28 FK, 62 índices, 28 activos |
+| Mínimo privilegio | ✅ `fri_bi` lee `bi` y no `public`; `fri_app` sin `CREATE` |
+| Frontend → backend por el proxy `/api` | ✅ login 200 con cookie HttpOnly; 401 sin sesión; 403 sin CSRF; 8 endpoints 200; 22 documentos |
+| ETL dentro del contenedor (`fx_gtq`, Banguat) | ✅ 1 826 filas, 11 llamadas, 2,2 s |
+| Limpieza `docker compose down` (sin `-v`) | ✅ 0 contenedores, 0 volúmenes, 0 redes; imágenes conservadas |
+| Entorno local y servicios 5432/5433 durante la prueba | ✅ sin cambios |
+
+**Correcciones aplicadas tras la prueba y verificadas (29/11/2026):** el `docker-compose.yml` ahora publica por
+defecto en `127.0.0.1` los puertos 55434 (DB), 18000 (API) y 13000 (web), configurables con `FRI_DB_PORT`,
+`FRI_API_PORT`, `FRI_WEB_PORT` y `FRI_BIND_ADDRESS`; la API tiene healthcheck de 5 s y el frontend espera a que
+esté sana. Segunda corrida (override solo con `tmpfs`, puertos tomados del compose): `config` válido; arranque en
+15 s en orden db → backend (healthy) → frontend; puertos escuchando solo en `127.0.0.1` e inaccesibles desde la IP
+de red; CORS = `http://localhost:13000`; prueba E2E por la interfaz idéntica a la primera (login 200, 401/403,
+8 endpoints 200, 22 documentos, `X-Frame-Options: DENY`); `down` sin `-v` sin restos; entorno local intacto.
 
 ### Segunda auditoría (29/11/2026, noche): causa real
 

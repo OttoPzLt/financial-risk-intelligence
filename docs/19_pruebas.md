@@ -30,9 +30,9 @@ uv run --directory ../backend python scripts/smoke_api.py   # prueba de humo con
 * Flujo de usuario: login → resumen → análisis técnico → portafolio → riesgos → alertas.
 * Diseño responsivo: ver `PROJECT_STATUS.md` (vista móvil 375 px verificada).
 
-## No verificado en este entorno
+## Verificaciones de infraestructura (29/11/2026)
 
-* `docker compose up` (el daemon de Docker no estaba en ejecución): los Dockerfile y el compose están escritos
-  pero no se construyeron.
-* Workflows de GitHub Actions: sintaxis revisada, pero no se ejecutaron (el repositorio aún no está en GitHub).
-* Despliegue en Supabase/Render/Vercel: requiere cuentas del usuario.
+* Docker Compose: imágenes construidas y stack completo probado en un proyecto aislado (detalle en
+  `PROJECT_STATUS.md`).
+* GitHub Actions: `ci.yml` en verde (backend y frontend) y `etl.yml` ejecutado con éxito contra Supabase.
+* Producción (Supabase + Render + Vercel): prueba de humo con sesión real a través de Vercel.
