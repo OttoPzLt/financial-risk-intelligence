@@ -23,6 +23,30 @@ docker compose exec backend python -m app.cli etl --group todo --trigger manual
 docker compose exec backend python -m app.cli bank --load --monitor
 ```
 
+## Producción actual (desplegada el 29/11/2026)
+
+| Componente | Dónde |
+|---|---|
+| Repositorio | https://github.com/OttoPzLt/financial-risk-intelligence (público) |
+| Base de datos | Supabase, proyecto `financial-risk-intelligence` (`jwqhziffqvjsfasgqqtv`, us-east-1, plan Free) |
+| API | Render `fri-api` → https://fri-api-c2w0.onrender.com (Docker, Free, Virginia) |
+| Interfaz | Vercel `financial-risk-intelligence` → https://financial-risk-intelligence-otto-pz-lt-s-projects.vercel.app |
+| ETL | GitHub Actions `etl.yml` (secretos `DATABASE_URL`, `MIGRATION_DATABASE_URL`, `JWT_SECRET`, claves de APIs) |
+
+Roles en Supabase (cada consumidor con credencial propia y revocable):
+
+| Rol | Uso | Permisos |
+|---|---|---|
+| `fri_owner` | Migraciones (Alembic) | Propietario de tablas y esquema `bi` |
+| `fri_app` | ETL en GitHub Actions | DML en `public`, `BYPASSRLS` |
+| `fri_api` | API en Render | Miembro de `fri_app`, `BYPASSRLS` |
+| `fri_bi` | Power BI | Solo `SELECT` en `bi`, transacción de solo lectura |
+
+* Conexión IPv4 (Render y GitHub): **session pooler `aws-2-us-east-1.pooler.supabase.com:5432`**, usuario
+  `<rol>.jwqhziffqvjsfasgqqtv`. La conexión directa `db.<ref>.supabase.co` es solo IPv6.
+* Credenciales: solo en `%LOCALAPPDATA%\fri-secrets.txt` (local), secretos de GitHub y variables de Render.
+* El RLS está activo en todas las tablas sin políticas: la API REST pública de Supabase (`anon`) no puede leer nada.
+
 ## C. Producción gratuita: Supabase + Render + Vercel + GitHub Actions
 
 > Pasos que requieren **su intervención** (crear cuentas, aceptar términos, copiar secretos). Ningún servicio de

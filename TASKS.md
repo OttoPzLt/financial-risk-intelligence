@@ -5,9 +5,11 @@
 - [ ] Obtener una clave gratuita de **Twelve Data** (https://twelvedata.com/pricing → Basic) y ponerla en
       `backend/.env` (`TWELVEDATA_API_KEY`) → luego `uv run python -m app.cli etl --job equities --force`.
 - [ ] (Opcional) Clave gratuita de **Alpha Vantage** como respaldo y **CoinGecko Demo**.
-- [ ] Cambiar la contraseña del usuario `admin` (Configuración → Seguridad).
-- [ ] Crear repositorio en GitHub y subir el código (decidir público/privado: ver minutos en `docs/14`).
-- [ ] Crear proyecto **Supabase**, **Render** y **Vercel** y cargar secretos (`docs/16_despliegue.md`).
+- [ ] Cambiar la contraseña del usuario `admin` local y la de producción (Configuración → Seguridad). La de
+      producción está en `%LOCALAPPDATA%\fri-secrets.txt` (`PROD_ADMIN_PASSWORD`).
+- [ ] Al obtener la clave de Twelve Data, actualizarla en: `backend/.env`, secreto `TWELVEDATA_API_KEY` de
+      GitHub y variable de Render `fri-api`.
+- [x] Repositorio público en GitHub, Supabase, Render, Vercel y secretos de Actions (29/11/2026).
 - [ ] (Opcional) Elegir un tema privado de **ntfy.sh** y/o SMTP para notificaciones push/correo.
 - [ ] (Opcional) Construir el informe de Power BI con `powerbi/medidas.dax`.
 - [ ] Tras reiniciar Windows, iniciar el PostgreSQL local del proyecto (comando en `docs/16_despliegue.md`).
