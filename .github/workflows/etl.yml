@@ -1,0 +1,89 @@
+name: ETL programado
+
+# Horarios en UTC (Guatemala = UTC-6). Cada disparo ejecuta un GRUPO de procesos en un solo job
+# para minimizar minutos facturables (GitHub redondea al minuto por job).
+#   frecuente : cada hora      -> cripto (velas + cotizaciones) y evaluacion de alertas
+#   noticias  : cada 6 horas   -> titulares GDELT
+#   diario    : 22:30 UTC      -> acciones (tras el cierre de NYSE), FRED, Banguat, macro, post-proceso, senales
+#   semanal   : domingo 04:00  -> retencion y limpieza
+# El proceso de acciones verifica el calendario NYSE y se omite en fines de semana y feriados.
+on:
+  schedule:
+    - cron: "15 * * * *"
+    - cron: "5 */6 * * *"
+    - cron: "30 22 * * *"
+    - cron: "0 4 * * 0"
+  workflow_dispatch:
+    inputs:
+      group:
+        description: "Grupo a ejecutar"
+        type: choice
+        options: [frecuente, noticias, diario, semanal, todo]
+        default: diario
+      job:
+        description: "Proceso individual (opcional, ignora el grupo): crypto, equities, fred_markets, fx_gtq, macro, news, postprocess, signals, alerts, retention"
+        required: false
+        default: ""
+      force:
+        description: "Ignorar el calendario bursatil"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: etl-${{ github.event.schedule || inputs.group || 'manual' }}
+  cancel-in-progress: false
+
+jobs:
+  etl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      FRI_ENV: production
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      JWT_SECRET: ${{ secrets.JWT_SECRET }}
+      TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
+      ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
+      FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+      COINGECKO_DEMO_API_KEY: ${{ secrets.COINGECKO_DEMO_API_KEY }}
+      NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+      SMTP_HOST: ${{ secrets.SMTP_HOST }}
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+      ALERT_EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
+      DB_POOL_SIZE: "2"
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Verificar secretos
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$JWT_SECRET" ]; then
+            echo "::error::Configure los secretos DATABASE_URL y JWT_SECRET del repositorio"; exit 1; fi
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --python 3.12 --no-dev
+      - name: Determinar grupo
+        id: g
+        run: |
+          case "${{ github.event.schedule }}" in
+            "15 * * * *")  echo "group=frecuente" >> "$GITHUB_OUTPUT" ;;
+            "5 */6 * * *") echo "group=noticias"  >> "$GITHUB_OUTPUT" ;;
+            "30 22 * * *") echo "group=diario"    >> "$GITHUB_OUTPUT" ;;
+            "0 4 * * 0")   echo "group=semanal"   >> "$GITHUB_OUTPUT" ;;
+            *)             echo "group=${{ inputs.group || 'diario' }}" >> "$GITHUB_OUTPUT" ;;
+          esac
+      - name: Ejecutar ETL
+        run: |
+          ARGS="--trigger schedule"
+          [ "${{ github.event_name }}" = "workflow_dispatch" ] && ARGS="--trigger manual"
+          [ "${{ inputs.force }}" = "true" ] && ARGS="$ARGS --force"
+          if [ -n "${{ inputs.job }}" ]; then
+            uv run python -m app.cli etl --job "${{ inputs.job }}" $ARGS --fail-on-error
+          else
+            uv run python -m app.cli etl --group "${{ steps.g.outputs.group }}" $ARGS --fail-on-error
+          fi

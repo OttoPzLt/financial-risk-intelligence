@@ -1,0 +1,74 @@
+# 16 · Instalación y despliegue
+
+## A. Local sin Docker (el entorno con el que se desarrolló)
+
+1. PostgreSQL 15+ en ejecución. Cree roles y bases con `sql/00_roles_y_base.sql` (ver README).
+   En esta máquina se creó un clúster propio en el puerto **5434** (`%LOCALAPPDATA%\fri-pgdata`), independiente
+   de las instancias 5432/5433 existentes. Iniciarlo tras reiniciar Windows:
+   ```powershell
+   & "C:\Program Files\PostgreSQL\19\bin\pg_ctl.exe" -D "$env:LOCALAPPDATA\fri-pgdata" -o "-p 5434" -l "$env:LOCALAPPDATA\fri-pgdata\server.log" start
+   ```
+2. `backend/.env` desde `backend/.env.example`.
+3. Backend: `uv sync`, `uv run alembic upgrade head`, `uv run python -m app.cli seed`, crear usuario, ETL inicial,
+   `uv run uvicorn app.main:app --port 8000`.
+4. Frontend: `npm install`, `npm run dev` (proxy `/api` → `BACKEND_URL`, por defecto `http://localhost:8000`).
+
+## B. Docker
+
+```powershell
+copy .env.example .env        # reemplace TODOS los valores
+docker compose up --build
+docker compose exec backend python -m app.cli create-user --username admin
+docker compose exec backend python -m app.cli etl --group todo --trigger manual
+docker compose exec backend python -m app.cli bank --load --monitor
+```
+
+## C. Producción gratuita: Supabase + Render + Vercel + GitHub Actions
+
+> Pasos que requieren **su intervención** (crear cuentas, aceptar términos, copiar secretos). Ningún servicio de
+> pago es necesario.
+
+### 1. Supabase (base de datos)
+1. Cree un proyecto (plan Free, región cercana, p. ej. `us-east-1`).
+2. *Project Settings → Database → Connection string → Session pooler* (IPv4, compatible con GitHub Actions y
+   Render). Use `postgresql+psycopg://...` como prefijo.
+3. Opcional (recomendado): en el *SQL Editor* cree un rol de aplicación con menos privilegios que `postgres`
+   y un rol `fri_bi` de solo lectura para Power BI (adapte `sql/00_roles_y_base.sql` sin `CREATE DATABASE`).
+4. GitHub → *Actions → Migraciones de base de datos → Run workflow* (o local con `MIGRATION_DATABASE_URL`).
+   La migración 0002 habilita RLS sin políticas en todas las tablas y revoca a `anon`/`authenticated`:
+   los datos solo son accesibles por el backend.
+
+### 2. GitHub
+1. Cree el repositorio (público = minutos ilimitados; privado = 2 000 min/mes).
+2. Cargue los secretos listados en `14_automatizaciones_y_alertas.md`.
+3. Ejecute manualmente *ETL programado* con el grupo `todo` para la carga inicial.
+
+### 3. Render (API)
+1. *New → Blueprint* apuntando al repositorio (usa `render.yaml`) o *Web Service* Docker con
+   `dockerfilePath: backend/Dockerfile` y contexto en la raíz.
+2. Variables: `DATABASE_URL`, `CORS_ORIGINS` (= URL de Vercel), claves de APIs. `JWT_SECRET` se genera solo.
+3. Cree el usuario: *Shell* de Render → `python -m app.cli create-user --username <usuario>`.
+4. Limitación del plan gratuito: suspende el servicio a los 15 min sin tráfico; la primera visita tarda ~30-60 s.
+
+### 4. Vercel (interfaz)
+1. *Add New Project* → repositorio → **Root Directory: `frontend`**.
+2. Variable `BACKEND_URL` = URL pública de Render (sin `/` final).
+3. Despliegue. El navegador solo habla con Vercel; `/api/*` se reenvía a Render, por lo que la cookie de sesión
+   es de primera parte (`Secure` + `HttpOnly`).
+
+### Alternativas gratuitas evaluadas para el backend Python
+
+| Opción | Pros | Contras |
+|---|---|---|
+| **Render Free** (elegida) | Docker, HTTPS, blueprint | Suspensión por inactividad |
+| Koyeb Free | Sin suspensión agresiva | 1 servicio, recursos reducidos |
+| Hugging Face Spaces (Docker) | Gratuito | Orientado a demos; espacio público por defecto |
+| Google Cloud Run | Escala a cero, generoso | Requiere tarjeta de crédito para la cuenta |
+| Fly.io | Buen rendimiento | Ya no ofrece plan gratuito para cuentas nuevas |
+| Vercel Functions (Python) | Mismo proveedor que el frontend | Límite de tamaño/tiempo incompatible con scikit-learn/statsmodels |
+
+## Verificación posterior al despliegue
+
+* `GET https://<render>/api/health` → `{"status":"ok","env":"production"}`.
+* Iniciar sesión en Vercel; **Monitoreo ETL** debe mostrar corridas recientes y la próxima ejecución.
+* **Calidad de datos**: activos «al día».

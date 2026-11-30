@@ -1,0 +1,56 @@
+# Entorno local completo: PostgreSQL + API + interfaz.
+#   1) cp .env.example .env   (y edite contrasenias/claves)
+#   2) docker compose up --build
+#   3) docker compose exec backend python -m app.cli create-user --username admin
+#   4) docker compose exec backend python -m app.cli etl --group todo --trigger manual
+# Interfaz: http://localhost:3000   API: http://localhost:8000/api/docs
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: fri_admin
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?defina POSTGRES_ADMIN_PASSWORD en .env}
+      POSTGRES_DB: postgres
+      FRI_OWNER_PASSWORD: ${FRI_OWNER_PASSWORD:?}
+      FRI_APP_PASSWORD: ${FRI_APP_PASSWORD:?}
+      FRI_BI_PASSWORD: ${FRI_BI_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./sql/00_roles_y_base.sql:/sql/00_roles_y_base.sql:ro
+      - ./sql/docker-init.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
+    ports: ["5434:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fri_admin"]
+      interval: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      FRI_ENV: development
+      DATABASE_URL: postgresql+psycopg://fri_app:${FRI_APP_PASSWORD}@db:5432/fri
+      MIGRATION_DATABASE_URL: postgresql+psycopg://fri_owner:${FRI_OWNER_PASSWORD}@db:5432/fri
+      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET}
+      COOKIE_SECURE: "false"
+      CORS_ORIGINS: http://localhost:3000
+      TWELVEDATA_API_KEY: ${TWELVEDATA_API_KEY:-}
+      ALPHAVANTAGE_API_KEY: ${ALPHAVANTAGE_API_KEY:-}
+      FRED_API_KEY: ${FRED_API_KEY:-}
+      COINGECKO_DEMO_API_KEY: ${COINGECKO_DEMO_API_KEY:-}
+    # Alembic necesita el rol propietario: el contenedor usa MIGRATION_DATABASE_URL al migrar
+    ports: ["8000:8000"]
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        BACKEND_URL: http://backend:8000
+    depends_on: [backend]
+    ports: ["3000:3000"]
+
+volumes:
+  pgdata:
