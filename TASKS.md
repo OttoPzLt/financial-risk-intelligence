@@ -2,22 +2,22 @@
 
 ## Requieren intervención del usuario
 
-- [ ] Obtener una clave gratuita de **Twelve Data** (https://twelvedata.com/pricing → Basic) y ponerla en
-      `backend/.env` (`TWELVEDATA_API_KEY`) → luego `uv run python -m app.cli etl --job equities --force`.
-- [ ] (Opcional) Clave gratuita de **Alpha Vantage** como respaldo y **CoinGecko Demo**.
+- [ ] **Producción con la clave real de Twelve Data** (hoy usa `demo`): actualizar el secreto
+      `TWELVEDATA_API_KEY` en GitHub (Settings → Secrets → Actions) y la variable de Render `fri-api`.
+      Luego ejecutar *Actions → ETL programado → Run workflow* con `job=equities` y `force=true`.
 - [ ] Cambiar la contraseña del usuario `admin` local y la de producción (Configuración → Seguridad). La de
       producción está en `%LOCALAPPDATA%\fri-secrets.txt` (`PROD_ADMIN_PASSWORD`).
-- [ ] Al obtener la clave de Twelve Data, actualizarla en: `backend/.env`, secreto `TWELVEDATA_API_KEY` de
-      GitHub y variable de Render `fri-api`.
-- [x] Repositorio público en GitHub, Supabase, Render, Vercel y secretos de Actions (29/11/2026).
+- [ ] Revisar y autorizar el commit de los cambios locales del 29/11 (corrección de Twelve Data, script
+      `scripts/postgres-local.ps1` y documentación). No se ha hecho commit ni push.
+- [ ] (Opcional) Clave gratuita de **Alpha Vantage** como respaldo y **CoinGecko Demo**.
 - [ ] (Opcional) Elegir un tema privado de **ntfy.sh** y/o SMTP para notificaciones push/correo.
 - [ ] (Opcional) Construir el informe de Power BI con `powerbi/medidas.dax`.
-- [ ] Tras reiniciar Windows, iniciar el PostgreSQL local del proyecto (comando en `docs/16_despliegue.md`).
+- [ ] (Opcional) Arranque automático de PostgreSQL local al iniciar sesión (Tarea programada de Windows) en vez
+      de ejecutar `scripts\postgres-local.ps1 start` manualmente.
 
 ## Verificaciones pendientes por limitaciones del entorno
 
-- [ ] `docker compose up --build` (Docker Desktop apagado durante el desarrollo).
-- [ ] Primera ejecución real de `ci.yml` y `etl.yml` en GitHub Actions.
+- [ ] `docker compose up --build` y la imagen Docker del frontend (Docker Desktop apagado).
 
 ## Mejoras futuras (fuera del alcance actual)
 
@@ -30,6 +30,9 @@
 
 ## Completadas
 
+- [x] Auditoría y recuperación del PostgreSQL local (29/11/2026); Twelve Data verificado en local (12/12 símbolos).
+- [x] Repositorio público en GitHub, Supabase, Render, Vercel y secretos de Actions (29/11/2026).
+- [x] Primera ejecución real de `ci.yml` (verde) y `etl.yml` (éxito contra Supabase).
 - [x] Backend, ETL, analítica, ML, señales, backtesting, paper trading, portafolio, riesgo, banca sintética.
 - [x] Frontend con 19 módulos, responsivo y en tema oscuro; exportación CSV/Excel.
 - [x] Seguridad: autenticación, sesiones, CSRF, rate limit, roles, auditoría, mínimo privilegio, RLS.

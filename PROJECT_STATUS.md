@@ -1,6 +1,6 @@
 # Estado del proyecto · Financial Risk Intelligence
 
-**Última actualización:** 27/11/2026 · **Versión:** 1.0.0
+**Última actualización:** 29/11/2026 · **Versión:** 1.0.1
 
 ## Resumen
 
@@ -9,7 +9,8 @@
 | Backend FastAPI (14 routers, 91 operaciones en 85 rutas) | ✅ Completo | `scripts/smoke_api.py`: 72/72 verificaciones OK |
 | Base de datos (30 tablas, 2 migraciones, 18 vistas `bi`) | ✅ Completo | Migraciones aplicadas en local y en pruebas |
 | ETL (10 procesos, 7 fuentes) | ✅ Funcionando con datos reales | Cripto 5 años, FRED (índices/commodities/FX), Banguat 5 años, macro, noticias |
-| Acciones / ETF / oro | ⚠️ Parcial | Requiere `TWELVEDATA_API_KEY` gratuita; con la clave `demo` solo cargan algunos símbolos |
+| Acciones / ETF / oro (local) | ✅ Completo | Clave real de Twelve Data en `backend/.env`: 12/12 símbolos, 47 784 velas (2007-2026), 24 créditos |
+| Acciones / ETF / oro (producción) | ⚠️ Parcial | GitHub Actions y Render siguen con la clave `demo` hasta que el usuario actualice esos secretos |
 | Análisis técnico, minería, ML, señales, backtesting, riesgo | ✅ Completo | Pruebas unitarias + verificación en navegador |
 | Portafolio, paper trading, alertas | ✅ Completo | Pruebas de API |
 | Módulo bancario sintético | ✅ Completo | 28 177 transacciones, 700 clientes, 4 capas evaluadas |
@@ -21,19 +22,38 @@
 | Despliegue (Supabase/Render/Vercel) | ✅ En producción | https://financial-risk-intelligence.vercel.app · API https://fri-api-c2w0.onrender.com |
 | Documentación (22 guías en español) | ✅ Completo | `docs/` y página Documentación |
 
-## Entorno local creado
+## Entorno local
 
-* PostgreSQL 19 propio en **puerto 5434**, datos en `%LOCALAPPDATA%\fri-pgdata` (fuera de OneDrive). Las
-  instancias existentes en 5432/5433 no se tocaron.
+* PostgreSQL 19 propio en **puerto 5434**, datos en `C:\Users\pazot\AppData\Local\fri-pgdata` (fuera de
+  OneDrive). Las instancias existentes en 5432/5433 (PG18 y PG19 como servicios) no se tocan.
+* **No es un servicio de Windows**: se inicia con `scripts\postgres-local.ps1 start` (PowerShell). Si el proceso
+  que lo lanzó se cierra, el servidor se detiene; al reiniciarlo PostgreSQL hace recuperación automática.
+* `backend/.env` apunta solo a la base local (`fri`, y `fri_test` para pruebas). Producción usa sus propias
+  credenciales en Render y GitHub Actions.
+
+### Auditoría del 29/11/2026
+
+* Síntoma: `pg_ctl -D "$env:LOCALAPPDATA\fri-pgdata" ...` decía que el directorio no existía y 5434 no escuchaba.
+* Hallazgos: el directorio **sí existía e íntegro** (PG 19, 185 MB). El error de ruta se reproduce al ejecutar el
+  comando en **cmd o Git Bash**, donde `$env:LOCALAPPDATA` no se expande (se toma literal). El servidor estaba
+  detenido porque su proceso terminó de forma abrupta el 27/11 (sin apagado limpio en el log, `postmaster.pid`
+  huérfano); el equipo no se reinició, así que lo terminó el cierre del proceso que lo había lanzado.
+* Acción: se inició la misma instancia; PostgreSQL aplicó la recuperación del WAL sin pérdida de datos. No fue
+  necesario reconstruir nada ni borrar bases. Migraciones en `0002 (head)`, catálogos al día.
+* Verificado: 31 tablas (30 + `alembic_version`), 18 vistas `bi`, 28 FK, 62 índices; backend y frontend locales;
+  prueba de humo 72/72 directo y vía proxy del frontend; `pytest` 114/114; ruff, tsc y ESLint sin errores;
+  ningún secreto en el árbol ni en el historial de git.
+* Corrección de código: Twelve Data guardaba la vela **abierta** del día para XAU/USD; ahora se excluye el día en
+  curso para todos los instrumentos (`etl/sources/twelvedata.py`).
 * Contraseñas de los roles en `%LOCALAPPDATA%\fri-secrets.txt`; cadenas de conexión y usuario inicial en
   `backend/.env` (ambos fuera del control de versiones).
 * Usuario de la aplicación: `admin` (contraseña aleatoria en `backend/.env`, clave `FRI_LOCAL_ADMIN_PASSWORD`).
   **Cámbiela** en Configuración → Seguridad.
 * Servidores de desarrollo: `fri-api` (8000) y `fri-web` (3000) en `ProyectosOP/.claude/launch.json`.
 
-## Datos cargados (27/11/2026)
+## Datos cargados en la base local (29/11/2026)
 
-* 64 582 velas e indicadores; 28 activos en catálogo (18 con historia).
+* ≈ 112 000 velas (64 582 + 47 784 de Twelve Data); 28 activos en catálogo, todos con historia; 28 señales.
 * 10 series macro (≈ 46 000 observaciones), USD/GTQ diario desde 2021.
 * 160 titulares GDELT; 18 señales generadas; 28 177 transacciones bancarias sintéticas, 429 alertas.
 

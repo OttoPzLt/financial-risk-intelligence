@@ -4,10 +4,17 @@
 
 1. PostgreSQL 15+ en ejecución. Cree roles y bases con `sql/00_roles_y_base.sql` (ver README).
    En esta máquina se creó un clúster propio en el puerto **5434** (`%LOCALAPPDATA%\fri-pgdata`), independiente
-   de las instancias 5432/5433 existentes. Iniciarlo tras reiniciar Windows:
+   de las instancias 5432/5433 existentes. No es un servicio de Windows: inícielo **desde PowerShell** con el
+   script del proyecto (espera a que acepte conexiones y no bloquea la consola):
    ```powershell
-   & "C:\Program Files\PostgreSQL\19\bin\pg_ctl.exe" -D "$env:LOCALAPPDATA\fri-pgdata" -o "-p 5434" -l "$env:LOCALAPPDATA\fri-pgdata\server.log" start
+   powershell -ExecutionPolicy Bypass -File scripts\postgres-local.ps1 start   # también: status | stop
    ```
+   * No use cmd ni Git Bash con `$env:LOCALAPPDATA`: esas consolas no expanden la variable y pg_ctl informa que
+     el directorio no existe (causa del incidente del 29/11/2026).
+   * Si el servidor se cerró abruptamente, al iniciar verá «database system was interrupted» seguido de
+     «ready to accept connections»: es la recuperación automática del WAL, no una pérdida de datos.
+   * Recrear desde cero (solo si el directorio se perdió): `initdb` con PostgreSQL 19 en un directorio fuera de
+     OneDrive, `sql/00_roles_y_base.sql`, `alembic upgrade head`, `python -m app.cli seed`, ETL y `bank --load`.
 2. `backend/.env` desde `backend/.env.example`.
 3. Backend: `uv sync`, `uv run alembic upgrade head`, `uv run python -m app.cli seed`, crear usuario, ETL inicial,
    `uv run uvicorn app.main:app --port 8000`.

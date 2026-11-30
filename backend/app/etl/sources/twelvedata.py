@@ -44,9 +44,10 @@ def fetch_daily(client: SourceClient, symbol: str, start: date | None = None, ou
         return empty_ohlcv()
     df = pd.DataFrame(values).rename(columns={"datetime": "date"})
     df = coerce_ohlcv(df)
-    # Excluir la sesion en curso si el mercado sigue abierto (dato parcial)
+    # Excluir la vela del dia en curso (UTC): aun no cierra y seria un dato parcial. Aplica tambien a
+    # metales/divisas (XAU/USD), que cotizan casi 24 h y devuelven la vela abierta del dia.
     today = datetime.now(UTC).date()
-    return df[df["date"] < today] if payload.get("meta", {}).get("type") != "Physical Currency" else df
+    return df[df["date"] < today]
 
 
 def fetch_quote(client: SourceClient, symbol: str) -> Quote:
