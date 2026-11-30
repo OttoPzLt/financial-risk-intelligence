@@ -33,8 +33,12 @@
 | Navegador: 19 páginas sin errores de consola/HTTP 500; flujos login, análisis técnico, backtesting, menú móvil | OK |
 | Vista móvil 375 px (resumen, análisis técnico, bancario, ETL, riesgos): sin desbordamiento horizontal | OK |
 
-**No ejecutado:** `docker compose` (Docker apagado), workflows en GitHub (repositorio no publicado),
-despliegue en Supabase/Render/Vercel (requiere sus cuentas).
+**Producción (29/11/2026):** https://financial-risk-intelligence.vercel.app (Vercel) → API Render
+(imagen Docker del backend construida y en ejecución) → Supabase. Verificado: login con cookie Secure/HttpOnly,
+9 endpoints < 2 s, 401 sin sesión, 22 documentos, CI en verde (backend y frontend) y ETL ejecutado con éxito
+desde GitHub Actions contra Supabase.
+
+**No ejecutado:** `docker compose` local y la imagen Docker del frontend (Docker Desktop apagado).
 
 ## 3. Limitaciones reales
 

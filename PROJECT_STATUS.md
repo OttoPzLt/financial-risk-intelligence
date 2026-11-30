@@ -17,7 +17,7 @@
 | Seguridad | ✅ Completo | 16 pruebas de seguridad automatizadas |
 | Pruebas | ✅ 114/114 | `uv run pytest` (incluye red y PostgreSQL) |
 | CI/CD y ETL programado (GitHub Actions) | ✅ Activo | Repo público OttoPzLt/financial-risk-intelligence; secretos cargados |
-| Docker | 📝 Escrito, no construido | Docker Desktop no estaba en ejecución |
+| Docker | ✅ Backend / 📝 frontend | Render construye y ejecuta `backend/Dockerfile`; compose y Dockerfile del frontend sin probar |
 | Despliegue (Supabase/Render/Vercel) | ✅ En producción | https://financial-risk-intelligence.vercel.app · API https://fri-api-c2w0.onrender.com |
 | Documentación (22 guías en español) | ✅ Completo | `docs/` y página Documentación |
 
