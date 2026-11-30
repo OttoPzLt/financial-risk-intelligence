@@ -3,14 +3,26 @@
 ## A. Local sin Docker (el entorno con el que se desarrolló)
 
 1. PostgreSQL 15+ en ejecución. Cree roles y bases con `sql/00_roles_y_base.sql` (ver README).
-   En esta máquina se creó un clúster propio en el puerto **5434** (`%LOCALAPPDATA%\fri-pgdata`), independiente
-   de las instancias 5432/5433 existentes. No es un servicio de Windows: inícielo **desde PowerShell** con el
-   script del proyecto (espera a que acepte conexiones y no bloquea la consola):
+   En esta máquina hay un clúster propio en el puerto **5434** con datos en `%USERPROFILE%\fri-local\pgdata`
+   (`C:\Users\pazot\fri-local\pgdata`), independiente de las instancias 5432/5433. No es un servicio de
+   Windows: inícielo **desde su propia ventana de PowerShell** (o con la tarea programada) con el script:
    ```powershell
    powershell -ExecutionPolicy Bypass -File scripts\postgres-local.ps1 start   # también: status | stop
    ```
-   * No use cmd ni Git Bash con `$env:LOCALAPPDATA`: esas consolas no expanden la variable y pg_ctl informa que
-     el directorio no existe (causa del incidente del 29/11/2026).
+   * **Arranque automático:** la tarea programada de Windows *«FRI PostgreSQL local (5434)»* (usuario actual,
+     sin administrador) ejecuta `C:\Users\pazot\fri-local\postgres-local.ps1 start` 30 s después de iniciar
+     sesión. Usa una copia del script fuera de OneDrive; si modifica `scripts/postgres-local.ps1`, vuelva a
+     copiarlo allí. Comandos útiles:
+     ```powershell
+     Start-ScheduledTask -TaskName "FRI PostgreSQL local (5434)"            # iniciar ahora
+     Get-ScheduledTaskInfo -TaskName "FRI PostgreSQL local (5434)"          # último resultado (0 = OK)
+     Unregister-ScheduledTask -TaskName "FRI PostgreSQL local (5434)"       # quitar la tarea
+     ```
+   * **No guarde datos del proyecto en `%LOCALAPPDATA%` desde Claude Desktop.** Claude Desktop es una
+     aplicación empaquetada (MSIX): sus procesos ven `%LOCALAPPDATA%` redirigido a
+     `AppData\Local\Packages\Claude_<id>\LocalCache\Local`, carpeta invisible para una consola normal y que
+     Windows elimina si la aplicación se restablece o desinstala. Además, un servidor lanzado desde Claude se
+     detiene cuando Claude se cierra. Esa fue la causa real de los incidentes del 29/11/2026.
    * Si el servidor se cerró abruptamente, al iniciar verá «database system was interrupted» seguido de
      «ready to accept connections»: es la recuperación automática del WAL, no una pérdida de datos.
    * Recrear desde cero (solo si el directorio se perdió): `initdb` con PostgreSQL 19 en un directorio fuera de
@@ -51,7 +63,7 @@ Roles en Supabase (cada consumidor con credencial propia y revocable):
 
 * Conexión IPv4 (Render y GitHub): **session pooler `aws-2-us-east-1.pooler.supabase.com:5432`**, usuario
   `<rol>.jwqhziffqvjsfasgqqtv`. La conexión directa `db.<ref>.supabase.co` es solo IPv6.
-* Credenciales: solo en `%LOCALAPPDATA%\fri-secrets.txt` (local), secretos de GitHub y variables de Render.
+* Credenciales: solo en `%USERPROFILE%\fri-local\fri-secrets.txt` (local), secretos de GitHub y variables de Render.
 * El RLS está activo en todas las tablas sin políticas: la API REST pública de Supabase (`anon`) no puede leer nada.
 
 ## C. Producción gratuita: Supabase + Render + Vercel + GitHub Actions

@@ -6,14 +6,14 @@
       `TWELVEDATA_API_KEY` en GitHub (Settings → Secrets → Actions) y la variable de Render `fri-api`.
       Luego ejecutar *Actions → ETL programado → Run workflow* con `job=equities` y `force=true`.
 - [ ] Cambiar la contraseña del usuario `admin` local y la de producción (Configuración → Seguridad). La de
-      producción está en `%LOCALAPPDATA%\fri-secrets.txt` (`PROD_ADMIN_PASSWORD`).
+      producción está en `%USERPROFILE%\fri-local\fri-secrets.txt` (`PROD_ADMIN_PASSWORD`).
 - [ ] Revisar y autorizar el commit de los cambios locales del 29/11 (corrección de Twelve Data, script
       `scripts/postgres-local.ps1` y documentación). No se ha hecho commit ni push.
 - [ ] (Opcional) Clave gratuita de **Alpha Vantage** como respaldo y **CoinGecko Demo**.
 - [ ] (Opcional) Elegir un tema privado de **ntfy.sh** y/o SMTP para notificaciones push/correo.
 - [ ] (Opcional) Construir el informe de Power BI con `powerbi/medidas.dax`.
-- [ ] (Opcional) Arranque automático de PostgreSQL local al iniciar sesión (Tarea programada de Windows) en vez
-      de ejecutar `scripts\postgres-local.ps1 start` manualmente.
+- [ ] Cuando confirme que todo funciona tras reiniciar Windows, decidir si se borra la copia antigua de los datos en
+      `AppData\Local\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Local\fri-pgdata` (respaldo).
 
 ## Verificaciones pendientes por limitaciones del entorno
 
@@ -30,6 +30,7 @@
 
 ## Completadas
 
+- [x] Datos locales movidos a `C:\Users\pazot\fri-local` y tarea programada de arranque automático (29/11/2026).
 - [x] Auditoría y recuperación del PostgreSQL local (29/11/2026); Twelve Data verificado en local (12/12 símbolos).
 - [x] Repositorio público en GitHub, Supabase, Render, Vercel y secretos de Actions (29/11/2026).
 - [x] Primera ejecución real de `ci.yml` (verde) y `etl.yml` (éxito contra Supabase).
